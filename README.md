@@ -64,6 +64,7 @@ Not measured on a real machine.
 
     make                (SPASM=../spasm: the folder with spasm and spcc)
     make test           D32.ROM in this folder; sh tests/run.sh FOLDER compares programs, too
+    make check          GEOTEST.TOS: the same without a second machine, for emulators; see tests/check.c
 
 | | |
 |---|---|
@@ -80,6 +81,6 @@ The character set is drawn for GEORGE. The layouts of `.PAK` and `.DSN` were wor
 
 ## Tested
 
-In simulators only so far. 25 programs, with random keys and joysticks, did the same as a plain interpreter, block by block.
-**Not yet tried:** Hatari, a real ST, STE, TT or Falcon, MultiTOS, MagiC and SpriNT itself (only a stand-in for its calls), the sound, the joystick,
+In simulators, and under SpriNT in SpriNTtoMac (headless, 32 bits): window, full screen and `GEOTEST`. 25 programs, with random keys and joysticks, did the same as a plain interpreter, block by block.
+**Not yet tried:** Hatari, a real ST, STE, TT or Falcon, MultiTOS and MagiC, the sound, the joystick,
 and screens with 2 and 8 planes.

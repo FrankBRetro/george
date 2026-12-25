@@ -390,10 +390,22 @@ static int choose_rom(void)
     if (!rom_file(f)) { say("This is not a Dragon 32's ROM:|it has 16384 bytes."); return 0; }
     strcpy(rom32, f); save_inf(); return 1;
 }
+/* The key that asked for full screen must be up before the keyboard is ours: the system would not see it let go and
+   repeat it for ever, and SpriNT's AES would be woken by that all the time and leave no processor for us. */
+static void let_go(void)
+{
+    long t = now(); int i;
+    while (hook_alive && now() - t < 200)
+    {
+        for (i = 0; i < 128 && !down[i]; i++) ;
+        if (i == 128) break;
+        evnt_timer(20);
+    }
+}
 static void full(void)
 {
     int own, r;
-    sound_off(); palette(0); kbd_on = 0; own = sprint_full();       /* with a workspace of its own nothing is locked: the others go on */
+    sound_off(); let_go(); palette(0); kbd_on = 0; own = sprint_full();       /* with a workspace of its own nothing is locked: the others go on */
     if (!own) { wind_update(BEG_UPDATE); graf_mouse(M_OFF, 0); }
     /* SpriNTtoMac: without a workspace there is no shifter to set */
     if (!own && is_sprint && planes > 8 && video_kind != 3) r = -1;

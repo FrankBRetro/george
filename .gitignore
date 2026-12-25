@@ -14,3 +14,5 @@ build/
 .DS_Store
 _to_delete/
 .dream-tmp.tgz
+*TEST.TOS
+*TEST.LOG

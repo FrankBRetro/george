@@ -1,12 +1,20 @@
 ; GEORGE: keyboard, clock, sound chip and screen registers, and a few XBIOS calls
 ; Copyright (C) 2026 Francis C Bullen. GPL-2.0-or-later: see LICENSE
 	section	text
+	xdef	_VgetMonitor
 	xdef	_sprint_joy
 	xdef	_nap,_Psignal,_Pterm
 	xdef	_Kbdvbase,_VsetMode,_VsetScreen,_ticks,_kbd_hook,_kbd_old,_ikbd_irq,_ym_out
 _Kbdvbase:
 	movem.l	d2/a2,-(sp)
 	move.w	#34,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	movem.l	(sp)+,d2/a2
+	rts
+_VgetMonitor:				; Falcon: 0 black and white, 1 RGB, 2 VGA, 3 television
+	movem.l	d2/a2,-(sp)
+	move.w	#89,-(sp)
 	trap	#14
 	addq.l	#2,sp
 	movem.l	(sp)+,d2/a2

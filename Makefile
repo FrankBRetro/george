@@ -12,6 +12,11 @@ src/ztab.h: tools/mktab.py
 	python3 tools/mktab.py $@
 test:
 	SPASM="$(SPASM)" sh tests/run.sh
+check: GEOTEST.TOS
+GEOTEST.TOS: tests/check.c src/jit.c src/machine.c src/files.c src/tape.c src/video.c src/m6809rt.s src/video.s
+	@mkdir -p build
+	"$(SPASM)/bin/spcc" -quiet "-L$(SPASM)/lib" -o build/check.s tests/check.c src/jit.c src/machine.c src/files.c src/tape.c src/video.c src/m6809rt.s src/video.s
+	"$(SPASM)/bin/spasm" -quiet -align -nosym -DSTACK=16384 -Ftos -tos-flags=23 -o $@ build/check.s
 clean:
 	rm -rf build
-.PHONY: test clean
+.PHONY: check test clean
