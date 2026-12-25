@@ -192,10 +192,13 @@ static u8 border_now = 255;
 void border_fill(int pen)
 {
     int y, x, k, bytes = 16 * vplanes / 4; u8 *p = vbuf;
-    if (vplanes == 16)
+    if (vplanes > 8)                                    /* 16 or 32 bits a pixel */
     {
-        extern u16 vwords[]; u16 *w = (u16 *)vbuf, v = vwords[pen & 15];
-        for (y = 0; y < 200; y++) for (x = 0; x < 320; x++, w++) if (y < 4 || y >= 196 || x < 32 || x >= 288) *w = v;
+        extern u32 vpixel[]; u16 *w = (u16 *)vbuf; u32 *l = (u32 *)vbuf, v = vpixel[pen & 15];
+        for (y = 0; y < 200; y++) for (x = 0; x < 320; x++, w++, l++) if (y < 4 || y >= 196 || x < 32 || x >= 288)
+        {
+            if (vplanes == 16) *w = (u16)v; else *l = v;
+        }
         return;
     }
     for (y = 0; y < 200; y++)
@@ -212,7 +215,7 @@ void border_fill(int pen)
 }
 static void use_window_buffer(void)
 {
-    vplanes = planes > 8 ? 16 : planes; vline = 40L * vplanes; vbuf = wide_buf ? wide_buf : shared;
+    vplanes = planes; vline = 40L * vplanes; vbuf = wide_buf ? wide_buf : shared;
     video_init(); choose_pens(); border_now = 255;
     from.fd_addr = vbuf; from.fd_w = 320; from.fd_h = 200; from.fd_wdwidth = 20; from.fd_stand = 0; from.fd_nplanes = (short)vplanes;
     video_mode(); scr_all();
@@ -392,7 +395,12 @@ static void full(void)
     int own, r;
     sound_off(); palette(0); kbd_on = 0; own = sprint_full();       /* with a workspace of its own nothing is locked: the others go on */
     if (!own) { wind_update(BEG_UPDATE); graf_mouse(M_OFF, 0); }
-    use_full_buffer(); r = full_run();
+    /* SpriNTtoMac: without a workspace there is no shifter to set */
+    if (!own && is_sprint && planes > 8 && video_kind != 3) r = -1;
+    else
+    {
+        use_full_buffer(); r = full_run();
+    }
     if (own) sprint_back(); else { graf_mouse(M_ON, 0); wind_update(END_UPDATE); }
     if (r < 0) say("Full screen is in ST low:|it needs a colour monitor.");
     if (opt_colours && on_top) palette(1);
@@ -525,12 +533,12 @@ int main(int argc, char **argv)
     for (i = 0; i < 10; i++) in[i] = 1; in[10] = 2;
     vdi = v_opnvwk(in, work); scr_w = work[0] + 1; scr_h = work[1] + 1; npens = work[13];
     { short ext[60]; short one = 1; vdi_call(vdi, 102, 0, 0, 0, &one, 1, ext + 45, 6, ext, 45); planes = ext[4]; }
-    if (planes < 1) planes = 1; if (npens > 256 || npens < 2) npens = 256; if (planes < 8 && npens > 1 << planes) npens = 1 << planes;
+    if (planes < 1) planes = 1; if (planes > 8 && planes != 32) planes = 16; if (npens > 256 || npens < 2) npens = 256; if (planes < 8 && npens > 1 << planes) npens = 1 << planes;
     for (i = 0; i < 16; i++) vq_color(vdi, i, 0, sys_rgb[i]);
     wind_rect(0, WF_WORKXYWH, &desk); make_menu(); menu_bar(menu, 1); menu_on = 1; busy(1);
     shared = Mxalloc(32000L + 256, 0); if ((long)shared <= 0) shared = Malloc(32000L + 256);        /* the shifter needs ST memory */
     if (shared) shared = (u8 *)(((long)shared + 255) & ~255L);
-    if (planes != 4) wide_buf = Malloc(8000L * (planes > 8 ? 16 : planes));
+    if (planes != 4) wide_buf = Malloc(8000L * planes);
     load_inf();
     if (!shared || (planes != 4 && !wide_buf) || !mach_init()) { say("There is not enough memory."); goto out; }
     rom_load(home); { char t[170]; sprintf(t, "%sROMS\\", home); if (!have_rom) rom_load(t); }

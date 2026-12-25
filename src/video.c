@@ -6,7 +6,7 @@ u8 *vbuf, *vmem, *vtag; u16 vofs[768];
 int vplanes = 4; long vline = 160;      /* planes and bytes a line: 4 and 160 for ST low */
 short vkind, vbpr = 32, vrep = 12, vrows = 16, vx0, vy0, vx1, vy1; u8 vfull, vid_new, vborder, vcss;
 long tabl[256], tabr[256], tabt[256], sgtab[128][2]; u8 textg[128][12];
-u16 vwords[10];                 /* 16 bits a pixel: black, black, the eight colours */
+u32 vpixel[10];                 /* more than 8 bits a pixel: black, black, the eight colours */
 static u8 vpen[10];
 
 /* 5 x 7 dots, a row a byte: @ to _ (up, left arrow at the end), then space to ? */
@@ -27,14 +27,14 @@ static long dye(int m, int c)
 {
     int p; long r = 0;
     if (vplanes == 1) return (long)(m & shade[c]) << 24;
-    p = vplanes == 16 ? c : vpen[c];
+    p = vplanes > 8 ? c : vpen[c];
     if (p & 1) r = (long)m << 24; if (p & 2) r |= (long)m << 16; if (p & 4) r |= (long)m << 8; if (p & 8) r |= m; return r;
 }
 static void tables(void)
 {
     static const u8 four[4] = { 3, 12, 48, 192 }; static const u8 pat[4] = { 0, 1, 3, 2 };      /* one plane, 4 colours: white, two greys, black */
     int b, i, l, r, ink = vfull && vplanes == 4 ? 1 : 2 + (vkind == 0 || vkind == 5 ? (vcss ? 7 : 0) : vcss ? 4 : 0), set = 2 + (vcss ? 4 : 0);
-    if (vplanes == 1 || (vplanes < 16 && vpen[ink] == vpen[0])) ink = vplanes == 1 ? 2 : 6;     /* always readable */
+    if (vplanes == 1 || (vplanes <= 8 && vpen[ink] == vpen[0])) ink = vplanes == 1 ? 2 : 6;     /* always readable */
     for (b = 0; b < 256; b++) tabt[b] = dye(b, ink) | dye(b ^ 255, 0);
     for (b = 0; b < 128; b++) for (i = 0; i < 2; i++)
     {
@@ -65,10 +65,16 @@ static void tables(void)
     }
 }
 void video_pens(const u8 *pen, int full) { int i; for (i = 0; i < 10; i++) vpen[i] = pen[i]; vfull = (u8)full; tables(); }
+/* 16 bits a pixel: RRRRRGGG GG0BBBBB; 32: 00 RR GG BB. The Falcon's and SpriNTtoMac's. r, g, b: 0-31 */
+static u32 bits(int r, int g, int b)
+{
+    if (vplanes == 16) return (u32)r << 11 | (u32)g << 6 | (u32)b;
+    return (u32)(r << 3 | r >> 2) << 16 | (u32)(g << 3 | g >> 2) << 8 | (u32)(b << 3 | b >> 2);
+}
 void video_init(void)
 {
     static const u8 rgb[10][3] = { {0,0,0}, {0,0,0}, {3,31,3}, {31,31,8}, {4,4,24}, {24,3,6}, {31,31,31}, {2,26,18}, {31,4,31}, {31,14,2} }; int i, k;
-    for (i = 0; i < 10; i++) vwords[i] = (u16)(rgb[i][0] << 11 | rgb[i][1] << 6 | rgb[i][2]);
+    for (i = 0; i < 10; i++) vpixel[i] = bits(rgb[i][0], rgb[i][1], rgb[i][2]);
     for (i = 0; i < 128; i++) for (k = 0; k < 12; k++) textg[i][k] = (u8)((k > 2 && k < 10 ? dots[i & 63][k - 3] << 1 : 0) ^ (i & 64 ? 255 : 0));
     vid_new = 1;
 }
@@ -126,10 +132,14 @@ void video_mode(void)
 static u8 *emit(u8 *d, long x)
 {
     int k; u8 *t = d;
-    if (vplanes == 16)
+    if (vplanes > 8)
     {
-        u16 *w = (u16 *)d; int a = (int)(x >> 24 & 255), b = (int)(x >> 16 & 255), c = (int)(x >> 8 & 255), e = (int)(x & 255);
-        for (k = 128; k; k >>= 1) *w++ = vwords[(a & k ? 1 : 0) | (b & k ? 2 : 0) | (c & k ? 4 : 0) | (e & k ? 8 : 0)];
+        u16 *w = (u16 *)d; u32 *l = (u32 *)d, v; int a = (int)(x >> 24 & 255), b = (int)(x >> 16 & 255), c = (int)(x >> 8 & 255), e = (int)(x & 255);
+        for (k = 128; k; k >>= 1) 
+        {
+            v = vpixel[(a & k ? 1 : 0) | (b & k ? 2 : 0) | (c & k ? 4 : 0) | (e & k ? 8 : 0)];
+            if (vplanes == 16) *w++ = (u16)v; else *l++ = v;
+        }
         return d;
     }
     for (k = 0; k < vplanes && k < 4; k++) { *t = (u8)(x >> 24); x <<= 8; t += 2; }
@@ -142,8 +152,8 @@ static void draw_any(u16 *q, u16 *e)
     for (; q < e; q++)
     {
         int c = *q, col = c & (vbpr - 1), row = (c - col) / vbpr, r, i, x = (wide ? col * 2 : col) + 4, n = vkind == 0 ? 1 : 8, y = 4 + row * (vkind == 0 ? 12 : 8 * vrep), o = vkind == 0 ? c : row * 8 * vbpr + col;
-        u8 *d = vbuf + y * vline + (vplanes == 16 ? x * 16L : (x >> 1) * 2L * vplanes + (x & 1)), *d2;
-        d2 = vplanes == 16 ? d + 16 : x & 1 ? d - 1 + 2 * vplanes : d + 1;
+        u8 *d = vbuf + y * vline + (vplanes > 8 ? x * (long)vplanes : (x >> 1) * 2L * vplanes + (x & 1)), *d2;
+        d2 = vplanes > 8 ? d + vplanes : x & 1 ? d - 1 + 2 * vplanes : d + 1;
         for (r = 0; r < n; r++, o += vbpr)
         {
             int b = vmem[o], h = vkind == 0 ? 12 : vrep; vtag[o] |= TG_SCR;

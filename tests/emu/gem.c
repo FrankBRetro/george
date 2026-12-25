@@ -16,6 +16,10 @@
 #define W 320
 #define H 200
 static int BAR = 11;
+#elif defined BIG
+#define W 800
+#define H 600
+static int BAR = 19;
 #else
 #define W 640
 #define H 400
@@ -36,7 +40,7 @@ static int twid(int f, const char *s, int n) { int w = 0; while (n-- > 0) w += c
 extern uint64_t spr_since; extern int spr_ws, spr_naps, spr_shown;
 static int locks, multi_;                        /* wind_update calls that are open; EMU_MULTI: a multitasking AES */
 typedef struct { int x, y, w, h; } Rc;
-static uint8_t scr[H][W]; static FILE *sc; static int mono;
+static uint8_t scr[H][W]; static FILE *sc; static int mono, deep; static uint32_t rgbs[H][W];        /* EMU_DEEP=16 or 32: bits a pixel, as SpriNTtoMac's screen; scr is 255 and rgbs has the colour */
 static struct Win { bool bev; bool used, open; int kind, app; Rc cur, prev, full; char name[128], info[128]; int hs, vs, hz, vz; bool icon; } win[24]; static int z[24], nz_;     /* z[0] is the top one */
 static int app; static uint32_t menu[8], newdesk[8]; static int mx = 320, my = 200, mb, mk_;
 static struct { short m[8]; } mq[200]; static int nmq;
@@ -63,7 +67,7 @@ static void text(int x, int y, const char *s, int n, int c, int mode, int eff, i
 }
 static void shot(const char *f) {
     static const uint8_t pal[16][3] = { {255,255,255},{0,0,0},{255,0,0},{0,220,0},{0,0,255},{0,200,200},{230,230,0},{220,0,220},{204,204,204},{136,136,136},{136,0,0},{0,136,0},{0,0,136},{0,136,136},{136,136,0},{136,0,136} };
-    FILE *o = fopen(f, "wb"); if (!o) return; fprintf(o, "P6 %d %d 255\n", W, H); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) fwrite(pal[scr[y][x] & 15], 1, 3, o); fclose(o);
+    FILE *o = fopen(f, "wb"); if (!o) return; fprintf(o, "P6 %d %d 255\n", W, H); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { uint32_t v = rgbs[y][x]; uint8_t t[3] = { v >> 16, v >> 8, v }; fwrite(scr[y][x] == 255 ? t : pal[scr[y][x] & 15], 1, 3, o); }; fclose(o);
 }
 
 /* ---- windows ---- */
@@ -330,8 +334,8 @@ static void vdi(void) {
     #define VF(v) ((v)->fid == 2 || (v)->big || fh == 8 ? F_AES : F_FIXED)
     #define PO(n, x) wr(po + 2u * (unsigned)(n), (uint32_t)(x), 2)
     switch (op) {
-    case 100: { static int n = 2; h = n++ & 15; if (h < 2) h = n = 2, n++; memset(&vw[h], 0, sizeof *vw); vw[h].fc = vw[h].lc = vw[h].tc = 1; vw[h].mode = 1; vw[h].fi = 1; vw[h].h = 16; wr(cb + 12, (uint32_t)h, 2); for (int i = 0; i < 45; i++) so(i, 0); so(0, W - 1); so(1, H - 1); so(13, mono ? 2 : 16); break; }
-    case 102: for (int i = 0; i < 45; i++) so(i, 0); so(4, mono ? 1 : 4); break;      /* the number of planes */
+    case 100: { static int n = 2; h = n++ & 15; if (h < 2) h = n = 2, n++; memset(&vw[h], 0, sizeof *vw); vw[h].fc = vw[h].lc = vw[h].tc = 1; vw[h].mode = 1; vw[h].fi = 1; vw[h].h = 16; wr(cb + 12, (uint32_t)h, 2); for (int i = 0; i < 45; i++) so(i, 0); so(0, W - 1); so(1, H - 1); so(13, mono ? 2 : deep ? 256 : 16); break; }
+    case 102: for (int i = 0; i < 45; i++) so(i, 0); so(4, deep ? deep : mono ? 1 : 4); break;      /* the number of planes */
     case 101: break; case 129: v->on = i0; if (np) { v->cl = (Rc){ pt(0), pt(1), pt(2) - pt(0) + 1, pt(3) - pt(1) + 1 }; cut((Rc){ 0, 0, W, H }, &v->cl); } break;
     case 8: { char s[132]; int n = nin > 130 ? 130 : nin; for (int i = 0; i < n; i++) s[i] = (char)gi(i); int x = pt(0), y = pt(1); int f = VF(v), tw = twid(f, s, n); if (v->ha == 1) x -= tw / 2; if (v->ha == 2) x -= tw; if (v->va == 0) y -= 12; else if (v->va == 3) y -= 15; text(x, y, s, n, v->tc, v->mode == 1 ? 1 : v->mode, v->te, f); break; }
     case 114: { Rc r = { pt(0) < pt(2) ? pt(0) : pt(2), pt(1) < pt(3) ? pt(1) : pt(3), abs(pt(2) - pt(0)) + 1, abs(pt(3) - pt(1)) + 1 }; box(r, v->fc, v->fi == 0 ? 0 : v->fi == 1 ? 8 : v->fs, v->mode); break; }
@@ -347,7 +351,10 @@ static void vdi(void) {
         for (int y = 0; y <= pt(3); y++) for (int x = 0; x <= pt(2); x++) { bool on = rd(m + 2u * (unsigned)(y * ww + (x >> 4)), 2) >> (15 - (x & 15)) & 1; if (on || i0 == 1) px(pt(4) + x, pt(5) + y, on ? gi(1) : gi(2), 1); } break; }
     case 109: if (rd(rd(cb + 14, 4), 4)) {      /* from memory, in the planes of the screen */
         static const uint8_t pen[16] = { 0, 2, 3, 6, 4, 7, 5, 8, 9, 10, 11, 14, 12, 15, 13, 1 }; uint32_t a = rd(cb + 14, 4), m = rd(a, 4); int ww = (int)rd(a + 8, 2), np = (int)rd(a + 12, 2), w1 = pt(2) - pt(0) + 1, h1 = pt(3) - pt(1) + 1;
-        if (rd(rd(cb + 18, 4), 4) || np != (mono ? 1 : 4) || rd(a + 10, 2) || i0 != 3) stop("vro_cpyfm: a form this screen does not have"); if (pt(0) < 0 || pt(1) < 0 || pt(2) >= (int)rd(a + 4, 2) || pt(3) >= (int)rd(a + 6, 2)) stop("vro_cpyfm leaves the form"); forget((Rc){ pt(4), pt(5), w1, h1 }); blits++;
+        if (rd(rd(cb + 18, 4), 4) || np != (deep ? deep : mono ? 1 : 4) || rd(a + 10, 2) || i0 != 3) stop("vro_cpyfm: a form this screen does not have"); if (pt(0) < 0 || pt(1) < 0 || pt(2) >= (int)rd(a + 4, 2) || pt(3) >= (int)rd(a + 6, 2)) stop("vro_cpyfm leaves the form"); forget((Rc){ pt(4), pt(5), w1, h1 }); blits++;
+        if (deep) { for (int y = 0; y < h1; y++) for (int x = 0; x < w1; x++) { uint32_t o = (uint32_t)(pt(1) + y) * ww * 2 * deep + (pt(0) + x) * (deep / 8), v = rd(m + o, deep / 8); int X = pt(4) + x, Y = pt(5) + y;
+            if (deep == 16) { if (v & 32) stop("vro_cpyfm: bit 5 of a pixel is set"); v = (v >> 11) << 19 | (v >> 6 & 31) << 11 | (v & 31) << 3; } else if (v >> 24) stop("vro_cpyfm: the first byte of a pixel is not 0");
+            if (X >= clip.x && Y >= clip.y && X < clip.x + clip.w && Y < clip.y + clip.h && X >= 0 && Y >= 0 && X < W && Y < H) { scr[Y][X] = 255; rgbs[Y][X] = v; } } break; }
         for (int y = 0; y < h1; y++) for (int x = 0; x < w1; x++) { int sx = pt(0) + x, sy = pt(1) + y, c = 0; for (int k = 0; k < np; k++) c |= (rd(m + 2u * (unsigned)((sy * ww + (sx >> 4)) * np + k), 2) >> (15 - (sx & 15)) & 1) << k; px(pt(4) + x, pt(5) + y, mono ? c : pen[c], 1); } break; }
         {                                 /* screen to screen */
         static uint8_t t[H][W]; if (i0 != 3 || rd(rd(cb + 14, 4), 4) || rd(rd(cb + 18, 4), 4)) stop("vro_cpyfm: only screen to screen, mode 3"); Rc a = { pt(0), pt(1), pt(2) - pt(0) + 1, pt(3) - pt(1) + 1 }, b = { pt(4), pt(5), a.w, a.h }; if (a.x < 0 || a.y < BAR || a.x + a.w > W || a.y + a.h > H || b.x < 0 || b.y < BAR || b.x + b.w > W || b.y + b.h > H) stop("vro_cpyfm leaves the screen");
@@ -363,5 +370,5 @@ void gem_trap(void) {
     uint32_t p = R[1]; int w = (int)(R[0] & 0xffff); if (w == 0xfffe) { if (prop) R[0] = 0; return; } cb = rd(p, 4);
     if (w == 200) { ii = rd(p + 8, 4); io = rd(p + 12, 4); ai = rd(p + 16, 4); ao = rd(p + 20, 4); (void)ao; aes(); } else if (w == 0x73) { ii = rd(p + 4, 4); pi = rd(p + 8, 4); io = rd(p + 12, 4); po = rd(p + 16, 4); vdi(); } else fault(34, " unknown trap #2 function");
 }
-void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; multi_ = getenv("EMU_MULTI") != NULL; { const char *f = getenv("EMU_FONT"); if (f) { prop = *f == 'p'; if (prop) fw = 10, fh = 20; else sscanf(f, "%dx%d", &fw, &fh); } BAR = fh + 3; } box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
+void gem_init(const char *s) { if (s) { sc = fopen(s, "r"); if (!sc) { fprintf(stderr, "can't open script %s\n", s); exit(1); } } mono = getenv("EMU_MONO") != NULL; if (getenv("EMU_DEEP")) deep = atoi(getenv("EMU_DEEP")); multi_ = getenv("EMU_MULTI") != NULL; { const char *f = getenv("EMU_FONT"); if (f) { prop = *f == 'p'; if (prop) fw = 10, fh = 20; else sscanf(f, "%dx%d", &fw, &fh); } BAR = fh + 3; } box((Rc){ 0, 0, W, H }, mono ? 1 : 3, 4, 1); }
 void gem_done(void) { for (int i = 0; i < 2 && !rx_wait && sc && held; i++) rexx(); if (sc && peek()) stop("the program ended before the script"); }

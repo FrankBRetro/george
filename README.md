@@ -82,4 +82,4 @@ The character set is drawn for GEORGE. The layouts of `.PAK` and `.DSN` were wor
 
 In simulators only so far. 25 programs, with random keys and joysticks, did the same as a plain interpreter, block by block.
 **Not yet tried:** Hatari, a real ST, STE, TT or Falcon, MultiTOS, MagiC and SpriNT itself (only a stand-in for its calls), the sound, the joystick,
-and colour depths other than 1 and 4 planes.
+and screens with 2 and 8 planes.
