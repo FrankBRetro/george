@@ -1,0 +1,16 @@
+# never in the repository: the ROM is Dragon Data's, the games are their owners'
+*.ROM
+*.rom
+*.CAS
+*.cas
+*.PAK
+*.pak
+*.DSN
+*.dsn
+*.CCC
+*.DGN
+GEORGE.INF
+build/
+.DS_Store
+_to_delete/
+.dream-tmp.tgz
