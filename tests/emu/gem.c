@@ -362,6 +362,7 @@ static void vdi(void) {
         for (int i = 0; i < ntxt; i++) { struct T q = txt[i]; bool in = q.r.x >= a.x && q.r.y + 3 >= a.y && q.r.x < a.x + a.w && q.r.y + q.r.h - 3 <= a.y + a.h, d; Rc u = q.r; if (in) { q.r.x += dx; q.r.y += dy; } else { d = cut(b, &u); if (d && u.h > 3) continue; } txt[k++] = q; } ntxt = k; break; }
     case 12: v->big = pt(1) >= 15; PO(0, 7); PO(1, 13); PO(2, VF(v) ? 8 : fw); PO(3, VF(v) ? 16 : fh); break; case 21: if (i0 == 1 || (i0 == 2 && prop)) v->fid = i0; else v->fid = 1; so(0, v->fid); break; case 119: so(0, 1); break; case 120: break;
     case 38: PO(0, 7); PO(1, 13); PO(2, VF(v) ? 8 : fw); PO(3, VF(v) ? 16 : fh); break; case 116: { char s[132]; int n = nin > 130 ? 130 : nin; for (int i = 0; i < n; i++) s[i] = (char)gi(i); int w = twid(VF(v), s, n); PO(0, 0); PO(1, 0); PO(2, w); PO(3, 0); PO(4, w); PO(5, 16); PO(6, 0); PO(7, 16); break; } case 15: v->lt = i0; break; case 16: break; case 17: v->lc = i0; break; case 22: v->tc = i0; break; case 23: v->fi = i0; break; case 24: v->fs = i0; break; case 25: v->fc = i0; break; case 32: v->mode = i0; break; case 39: v->ha = i0; v->va = gi(1); break; case 104: break; case 106: v->te = i0; break;
+    case 122: case 123: so(0, i0); break;               /* the mouse is shown, hidden: graf_mouse() of the library */
     default: fflush(stdout); fprintf(stderr, "VDI call %d is not simulated\n", op); exit(96);
     }
     clip = (Rc){ 0, 0, W, H };

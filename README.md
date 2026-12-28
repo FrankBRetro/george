@@ -32,8 +32,11 @@ The keyboard is by position, as on a Dragon: what is over the digits is where th
 | Backspace, arrows | arrows. Backspace is the left one, which deletes |
 | `'` or `\` | `:` and with Shift `*` |
 | `[` | `@` |
-| **F10** | full screen, and back. Undo also goes back |
-| **F9** | full screen: off and on, and load the tape again |
+| **F10** | full screen. In full screen: back to the window, and it runs on, even while another window is in front |
+| **F9** | sleep: back to the window, and everything stands still. F9 or full screen wakes it |
+| Undo | back to the window as it was: *Pause in background* decides |
+| Control-Alternate-Esc | in full screen: ends GEORGE |
+| **F8** | in full screen: off and on, and load the tape again |
 | ^O ^S ^R ^F ^Q | open, save, reset, full screen, quit (in the window) |
 
 A joystick in port 1 is the Dragon's right, left, or both joysticks (*Options*). *Arrows are a joystick* does the same with the arrow keys, and Control or Alternate to fire.

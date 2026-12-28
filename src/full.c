@@ -80,13 +80,13 @@ int full_run(void)
     rep = R8(0x484); R8(0x484) = rep & ~2;              /* no key repeat, and nothing left for GEM */
     while (Bconstat(2)) Bconin(2);
     pace_start();
-    while (!leave_full)                                 /* F10 or Undo */
+    while (!leave_full)                                 /* F9, F10, Undo or Control-Alternate-Esc */
     {
-        if (down[0x43]) { if (!up) { if (tape_in) tape_again(); else mach_reset(1); } up = 1; } else up = 0;      /* F9 */
+        if (down[0x42]) { if (!up) { if (tape_in) tape_again(); else mach_reset(1); } up = 1; } else up = 0;      /* F8 */
         if (run_frame()) { if (vid_new) { video_mode(); inks(); } video_draw(); }
         while (opt_limit && ahead() > 0) if (is_sprint && ahead() >= 2) nap();      /* the others may run */
     }
-    { long t = now(); while ((down[0x44] || down[0x61]) && now() - t < 200) if (is_sprint) nap(); }
+    { long t = now(); while ((down[1] || down[0x43] || down[0x44] || down[0x61]) && now() - t < 200) if (is_sprint) nap(); }
     Setexc(0x46, old);
     R8(0x484) = rep;
     Bconout(4, 0x08);                                   /* the mouse again */

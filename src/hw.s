@@ -109,11 +109,22 @@ _ikbd_irq:
 	move.b	$fffffc02.w,d0
 	tst.b	packet
 	bne	.in
-	cmp.b	#$44,d0			; F10 and Undo are remembered
-	beq.s	.leave
-	cmp.b	#$61,d0
+	cmp.b	#$61,d0			; the keys that leave are remembered, however short: 1 Undo
+	bne.s	.no1
+	move.b	#1,_leave_full
+.no1:	cmp.b	#$44,d0			; 2 F10
+	bne.s	.no2
+	move.b	#2,_leave_full
+.no2:	cmp.b	#$43,d0			; 3 F9
+	bne.s	.no3
+	move.b	#3,_leave_full
+.no3:	cmp.b	#1,d0			; 4 Control-Alternate-Esc: Esc alone is the emulated machine's
 	bne.s	.stay
-.leave:	st	_leave_full
+	tst.b	_down+$1d
+	beq.s	.stay
+	tst.b	_down+$38
+	beq.s	.stay
+	move.b	#4,_leave_full
 .stay:	cmp.b	#$f6,d0
 	bhs.s	.head
 	move.w	d0,-(sp)
