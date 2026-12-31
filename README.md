@@ -46,7 +46,7 @@ It moves to the ends and the middle only: programs that need an analogue stick a
 
 - **Not above 100%**: runs at a Dragon's speed at most.
 - **Steady 50 Hz**: the 6809 gets as much time as is left, so that programs that wait for the frame run at full speed with a slower processor.
-- **Pause in background**: stands still, and uses no processor time, while another window is in front.
+- **Pause in background**: stands still, and uses no processor time, while another window is in front. Off until it is chosen.
 - **Dragon's colours**: changes seven of GEM's 16 colours while the window is in front.
 - **Exact flags**: compiles every flag. Slower; try it if something goes wrong.
 

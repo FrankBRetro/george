@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 #define VERSION "1.0"
-u8 opt_limit = 1, opt_pause = 1, opt_sound = 1, opt_joy, opt_arrows, opt_steady; int speed = 0;
+u8 opt_limit = 1, opt_pause, opt_sound = 1, opt_joy, opt_arrows, opt_steady; int speed = 0;
 static u8 opt_colours, want_full;
 static int hidden;                      /* SpriNT: another workspace is shown */
 static int vdi, win, planes, npens, menu_on, on_top = 1, quit, app, idle;
@@ -353,7 +353,7 @@ static void load_inf(void)
     {
         char *v = strchr(s, '='); int k; if (!v) continue; *v++ = 0; k = atoi(v);
         if (!strcmp(s, "rom")) strcpy(rom32, v);
-        else if (!strcmp(s, "limit")) opt_limit = (u8)k; else if (!strcmp(s, "steady")) opt_steady = (u8)k; else if (!strcmp(s, "pause")) opt_pause = (u8)k; else if (!strcmp(s, "sound")) opt_sound = (u8)k;
+        else if (!strcmp(s, "limit")) opt_limit = (u8)k; else if (!strcmp(s, "steady")) opt_steady = (u8)k; else if (!strcmp(s, "rest")) opt_pause = (u8)k; else if (!strcmp(s, "sound")) opt_sound = (u8)k;
         else if (!strcmp(s, "colours")) opt_colours = (u8)k; else if (!strcmp(s, "joystick")) opt_joy = (u8)k; else if (!strcmp(s, "arrows")) opt_arrows = (u8)k; else if (!strcmp(s, "path")) strcpy(fpath, v);
     }
     Mfree(p);
@@ -362,7 +362,7 @@ static void save_inf(void)
 {
     char b[180]; int h; static char t[900];
     inf_name(b); h = (int)Fcreate(b, 0); if (h < 0) return;
-    sprintf(t, "rom=%s\r\nlimit=%d\r\nsteady=%d\r\npause=%d\r\nsound=%d\r\ncolours=%d\r\njoystick=%d\r\narrows=%d\r\npath=%s\r\n", rom32, opt_limit, opt_steady, opt_pause, opt_sound, opt_colours, opt_joy, opt_arrows, fpath);
+    sprintf(t, "rom=%s\r\nlimit=%d\r\nsteady=%d\r\nrest=%d\r\nsound=%d\r\ncolours=%d\r\njoystick=%d\r\narrows=%d\r\npath=%s\r\n", rom32, opt_limit, opt_steady, opt_pause, opt_sound, opt_colours, opt_joy, opt_arrows, fpath);
     Fwrite(h, (long)strlen(t), t); Fclose(h);
 }
 
@@ -444,7 +444,7 @@ static void command(int id)
     case M_FULL: full(); break;
     case M_LIMIT: opt_limit ^= 1; break;
     case M_STEADY: opt_steady ^= 1; frame_cut = 0; break;
-    case M_PAUSE: opt_pause ^= 1; behind = 0; break;
+    case M_PAUSE: opt_pause ^= 1; behind = 0; save_inf(); break;
     case M_SLEEP: sound_off(); asleep ^= 1; break;
     case M_SOUND: sound_off(); opt_sound ^= 1; break;
     case M_COLOUR: opt_colours ^= 1; palette(opt_colours); choose_pens(); vid_new = 1; border_now = 255; scr_all(); break;
